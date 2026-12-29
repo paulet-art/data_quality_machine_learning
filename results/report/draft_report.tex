@@ -1,0 +1,110 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{amsmath,booktabs,graphicx,caption,microtype}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{0pt}{6pt}{2pt}{\normalfont\large\bfseries}}
+\makeatother
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Investigating the Effect of Training Data Quality\\on Machine Learning Performance}\\[4pt]
+Author Name \quad$\cdot$\quad Draft, December 2026
+\end{center}
+
+\textbf{Abstract.} We study how degraded training data affects Logistic Regression (LR) and Random Forest (RF) on the Breast Cancer Wisconsin (Diagnostic) dataset. Training data was given missing feature values (10--30\%), random label noise (5--20\%) or both, while test data stayed clean. Over five splits, missing values with median imputation had a small effect. Label noise caused larger losses, especially in LR's malignant recall (0.967 clean, 0.867 at 20\% noise). The two degradations did not simply add up, and cleaning was not reliably beneficial.
+
+\section{Introduction}
+A supervised model learns only from the data it is given, and real data can contain gaps and labelling mistakes. Our question is: \emph{how do different forms of training-data degradation affect the predictive performance and generalisation of machine learning models?}
+
+\section{Data and method}
+The dataset [1] has 569 observations and 30 numeric features: 212 malignant (class 0) and 357 benign (class 1), with no missing values. Each of five seeds (42, 123, 2026, 7, 21) defines a stratified 80/20 split (455 training, 114 test cases). Only the training data is degraded. All preprocessing is fitted on training data inside Scikit-learn pipelines [2], so all conditions within a seed share one clean test set.
+
+\textbf{Models} (fixed, not tuned): LR with median imputation, standardisation, L2 penalty and $C=1$; RF [3] with median imputation, 100 trees, $\sqrt{30}$ features per split and bootstrap sampling.
+
+\textbf{Degradation:} each feature cell removed at random with probability 10, 20 or 30\%; exactly 5, 10 or 20\% of labels (rounded) flipped; and the pairs 10+5, 20+10 and 30+20\%.
+
+\textbf{Mitigation:} (i) 5-nearest-neighbour (KNN) imputation on standardised features; (ii) label filtering, which removes training rows whose 5-fold cross-validated prediction, from the same type of model, disagrees with the given label [4]; (iii) both, for combined degradation.
+
+\textbf{Metrics:} accuracy; precision, recall and F1 with \emph{malignant} as the positive class; ROC-AUC from the malignant probability.
+
+\section{Results}
+
+\begin{table}[h]
+\centering\small
+\caption{Performance without mitigation on the clean test sets (mean of 5 seeds; recall also shows standard deviation). Precision, recall and F1 refer to the malignant class.}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{llccccc}
+\toprule
+Training data & Model & Accuracy & Precision & Recall & F1 & ROC-AUC\\
+\midrule
+Clean & LR & 0.977 & 0.972 & $0.967\pm0.013$ & 0.969 & 0.996\\
+      & RF & 0.958 & 0.935 & $0.952\pm0.024$ & 0.943 & 0.995\\
+\midrule
+10\% missing & LR & 0.979 & 0.968 & $0.976\pm0.000$ & 0.972 & 0.998\\
+             & RF & 0.947 & 0.906 & $0.957\pm0.031$ & 0.931 & 0.993\\
+20\% missing & LR & 0.970 & 0.946 & $0.976\pm0.017$ & 0.960 & 0.998\\
+             & RF & 0.944 & 0.887 & $0.971\pm0.031$ & 0.927 & 0.994\\
+30\% missing & LR & 0.961 & 0.921 & $0.981\pm0.011$ & 0.950 & 0.997\\
+             & RF & 0.947 & 0.895 & $0.971\pm0.020$ & 0.932 & 0.992\\
+\midrule
+5\% noise  & LR & 0.960 & 0.966 & $0.924\pm0.039$ & 0.944 & 0.988\\
+           & RF & 0.956 & 0.935 & $0.948\pm0.035$ & 0.941 & 0.993\\
+10\% noise & LR & 0.940 & 0.941 & $0.900\pm0.046$ & 0.918 & 0.984\\
+           & RF & 0.954 & 0.936 & $0.943\pm0.055$ & 0.938 & 0.991\\
+20\% noise & LR & 0.930 & 0.943 & $0.867\pm0.073$ & 0.900 & 0.969\\
+           & RF & 0.932 & 0.899 & $0.919\pm0.052$ & 0.908 & 0.981\\
+\midrule
+10\% + 5\%  & LR & 0.963 & 0.962 & $0.938\pm0.040$ & 0.949 & 0.996\\
+            & RF & 0.949 & 0.910 & $0.957\pm0.031$ & 0.933 & 0.993\\
+20\% + 10\% & LR & 0.961 & 0.949 & $0.948\pm0.031$ & 0.948 & 0.993\\
+            & RF & 0.939 & 0.882 & $0.962\pm0.027$ & 0.920 & 0.989\\
+30\% + 20\% & LR & 0.958 & 0.948 & $0.938\pm0.036$ & 0.942 & 0.985\\
+            & RF & 0.937 & 0.891 & $0.948\pm0.046$ & 0.917 & 0.981\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Clean data.} LR had higher accuracy than RF in all five seeds; ROC-AUC was nearly equal.
+
+\textbf{Missing values.} Accuracy fell by at most 0.016. Malignant recall did not fall, but precision did: the models raised more false alarms.
+
+\textbf{Label noise.} LR's recall fell steadily with noise, while RF changed less (Figure~\ref{fig:noise}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../figures/performance_vs_label_noise.png}
+\caption{Effect of label noise. Points are means of five seeds; bars show one standard deviation.}
+\label{fig:noise}
+\end{figure}
+
+\textbf{Mitigation.} Label filtering under label noise alone raised LR accuracy by 0.016--0.028 and recall by 0.014--0.029, without restoring the baseline. For RF it changed accuracy by $-0.011$ to $+0.007$. At 5\% noise it removed 41.6 rows on average for LR, of which only 22.2 had flipped labels. KNN imputation for missing values gave mixed accuracy changes ($-0.009$ to $+0.014$) and never improved mean malignant recall. Under the severe combined setting, KNN imputation alone lowered LR recall by 0.086.
+
+\section{Discussion}
+At the tested levels, 20\% label noise harmed performance more than 30\% missing values, although percentages of labels and of feature cells are not directly comparable. Combined degradation was generally worse than missing values alone. Compared with label noise alone, however, LR did \emph{better} at all three combined levels, whereas RF was less consistent. One possible explanation is that median imputation reduces how closely LR can fit wrong labels. The poorer result with KNN imputation is consistent with this, but we did not test it directly.
+
+The malignant class needs particular care, since predicting a malignant case as benign is the most serious error. Label noise was the main cause of such misses. LR was the stronger model on clean data but not the more stable one under noise, so neither model is better in every situation.
+
+\section{Limitations}
+The study uses one small, relatively easy dataset and five repetitions with overlapping test sets, without significance tests. One malignant test case changes recall by about 0.024, so small differences should not be over-read. Missingness was completely random, noise did not depend on the class, only training data was degraded, and hyperparameters and the 0.5 threshold were fixed. This is an educational experiment, \textbf{not} a medical diagnostic system.
+
+\section{Conclusion}
+The kind of data problem mattered. Random missing values had little effect with median imputation, whereas random label noise reduced performance more, particularly LR's malignant recall. Cleaning helped in some cases and hurt in others, so it should be tested rather than assumed. Future work should use more datasets and repetitions, non-random missingness and class-dependent noise, and test the proposed explanation by varying $C$.
+
+{\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}
+\bibitem{uci} Wolberg, W., Mangasarian, O., Street, N., \& Street, W. Breast Cancer Wisconsin (Diagnostic). \emph{UCI Machine Learning Repository}. \url{https://doi.org/10.24432/C5DW2B}
+\bibitem{sk} Pedregosa, F., et al. (2011). Scikit-learn: Machine learning in Python. \emph{J. Mach. Learn. Res.}, 12, 2825--2830.
+\bibitem{rf} Breiman, L. (2001). Random forests. \emph{Machine Learning}, 45, 5--32.
+\bibitem{bf} Brodley, C. E., \& Friedl, M. A. (1999). Identifying mislabeled training data. \emph{J. Artif. Intell. Res.}, 11, 131--167.
+\end{thebibliography}}
+
+\end{document}

@@ -85,8 +85,7 @@ Under heavy label noise, median-imputed missing values acted *partly* like extra
 
 ![Effect of C](results/figures/followup_regularisation.png)
 
-Discussion of the main experiments: [research report](results/report/research_report.md) and [two-page draft](results/report/draft_report.pdf). The follow-up is in section 13 of the notebook and is not yet in either report.
-
+Discussion of the main experiments: [research report](results/report/research_report.md) and [two-page draft](results/report/draft_report.pdf). 
 
 
 ## Limitations
